@@ -96,6 +96,7 @@ struct AccountSettings {
 	int recordScope;
 	int recordMax;
 	CString recordDir;
+	CString language;
 	bool micBroadcast;
 	CString ringingSound;
 	CString audioRingDevice;

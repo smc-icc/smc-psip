@@ -58,6 +58,40 @@ BOOL AddSipAgentDlg::OnInitDialog()
 	return TRUE;
 }
 
+void AddSipAgentDlg::ResetForAdd()
+{
+	listIndex = -1;
+	GetDlgItem(IDC_EDIT_SIPAGENT_NUMBER)->SetWindowText(_T("990001"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_NAME)->SetWindowText(_T("990001"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_PASSWD)->SetWindowText(_T("123456"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_DOMAIN)->SetWindowText(_T("192.168.2.100"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_PORT)->SetWindowText(_T("5060"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_COUNT)->SetWindowText(_T("10"));
+	GetDlgItem(IDC_EDIT_SIPAGENT_TIMEOUT)->SetWindowText(_T("3600"));
+	((CButton *)GetDlgItem(IDC_SIPAGENT_AUTOANSWER))->SetCheck(1);
+	GetDlgItem(IDC_EDIT_SIPAGENT_COUNT)->EnableWindow(TRUE);
+}
+
+void AddSipAgentDlg::LoadForEdit(Call *pCall)
+{
+	if (!pCall) {
+		return;
+	}
+	listIndex = pCall->listIndex;
+	CString tmp;
+	GetDlgItem(IDC_EDIT_SIPAGENT_NUMBER)->SetWindowText(pCall->number);
+	GetDlgItem(IDC_EDIT_SIPAGENT_NAME)->SetWindowText(pCall->name);
+	GetDlgItem(IDC_EDIT_SIPAGENT_PASSWD)->SetWindowText(pCall->passwd);
+	GetDlgItem(IDC_EDIT_SIPAGENT_DOMAIN)->SetWindowText(pCall->domain);
+	tmp.Format(_T("%d"), pCall->port);
+	GetDlgItem(IDC_EDIT_SIPAGENT_PORT)->SetWindowText(tmp);
+	GetDlgItem(IDC_EDIT_SIPAGENT_COUNT)->SetWindowText(_T("1"));
+	tmp.Format(_T("%d"), pCall->regtimeout);
+	GetDlgItem(IDC_EDIT_SIPAGENT_TIMEOUT)->SetWindowText(tmp);
+	((CButton *)GetDlgItem(IDC_SIPAGENT_AUTOANSWER))->SetCheck(pCall->autoanswer ? 1 : 0);
+	GetDlgItem(IDC_EDIT_SIPAGENT_COUNT)->EnableWindow(FALSE);
+}
+
 void AddSipAgentDlg::PostNcDestroy()
 {
 	CDialog::PostNcDestroy();
@@ -145,6 +179,18 @@ void AddSipAgentDlg::OnBnClickedOk()
 	if (regtimeout.IsEmpty() || !IsNumber((const char*)regtimeout.GetString()))
 	{
 		AfxMessageBox(_T("regtimeout is empty or period is not number!"));
+		return;
+	}
+
+	if (listIndex >= 0) {
+		if (mainDlg->GetCalls()) {
+			mainDlg->GetCalls()->UpdateAt(listIndex,
+				number, name, passwd, domain, _T(""), _T(""),
+				EU_CALL_SIPAGENT,
+				_ttoi(port), 0, _ttoi(regtimeout), 0, autoAnswer);
+		}
+		mainDlg->PJAccountAdd();
+		OnClose();
 		return;
 	}
 

@@ -60,17 +60,9 @@ BOOL Calls::OnInitDialog()
 	addSipAgentDlg = new AddSipAgentDlg(this);
 	nextKey = 0;
 	lastDay = 0;
-	CreateMediaBar();
 	AutoMove(IDC_CALLS,0,0,100,100);
 	AutoMove(IDC_SEARCH_PICTURE,0,100,0,0);
 	AutoMove(IDC_FILER_VALUE,0,100,100,0);
-	AutoMove(IDC_CALLS_RECORD_ENABLE,0,0,0,0);
-	AutoMove(IDC_CALLS_RECORD_MODE,0,0,0,0);
-	AutoMove(IDC_CALLS_RECORD_SCOPE,0,0,0,0);
-	AutoMove(IDC_CALLS_RECORD_MAX,0,0,0,0);
-	AutoMove(IDC_CALLS_RECORD_DIR,0,0,50,0);
-	AutoMove(IDC_CALLS_MIC_BROADCAST,0,0,0,0);
-	AutoMove(IDC_CALLS_LISTEN_HINT,0,0,50,0);
 	
 	CListCtrl *list= (CListCtrl*)GetDlgItem(IDC_CALLS);
 
@@ -141,20 +133,13 @@ BEGIN_MESSAGE_MAP(Calls, CBaseDialog)
 	ON_COMMAND(ID_CHAT,OnMenuChat)
 	ON_COMMAND(ID_COPY,OnMenuCopy)
 	ON_COMMAND(ID_DELETE,OnMenuDelete)
+	ON_COMMAND(ID_EDIT,OnMenuEdit)
 
 	ON_COMMAND(ID_IMPORT_GOOGLE, OnMenuImportGoogle)
 	ON_NOTIFY(NM_DBLCLK, IDC_CALLS, &Calls::OnNMDblclkCalls)
 	ON_NOTIFY(NM_CUSTOMDRAW, IDC_CALLS, &Calls::OnCustomDrawCalls)
 	ON_MESSAGE(WM_CONTEXTMENU,OnContextMenu)
-	ON_BN_CLICKED(IDC_CALLS_RECORD_ENABLE, OnRecordSettingsChanged)
-	ON_CBN_SELCHANGE(IDC_CALLS_RECORD_MODE, OnRecordSettingsChanged)
-	ON_CBN_SELCHANGE(IDC_CALLS_RECORD_SCOPE, OnRecordSettingsChanged)
-	ON_EN_KILLFOCUS(IDC_CALLS_RECORD_MAX, OnRecordSettingsChanged)
-	ON_EN_KILLFOCUS(IDC_CALLS_RECORD_DIR, OnRecordSettingsChanged)
-	ON_BN_CLICKED(IDC_CALLS_MIC_BROADCAST, OnMicBroadcastClicked)
 	ON_COMMAND(ID_LISTEN_CALL, OnMenuListenCall)
-	ON_COMMAND(ID_RECORD_START, OnMenuRecordStart)
-	ON_COMMAND(ID_RECORD_STOP, OnMenuRecordStop)
 	ON_COMMAND(ID_RECORD_MODE_BOTH, OnMenuRecordModeBoth)
 	ON_COMMAND(ID_RECORD_MODE_LOCAL, OnMenuRecordModeLocal)
 	ON_COMMAND(ID_RECORD_MODE_REMOTE, OnMenuRecordModeRemote)
@@ -166,6 +151,14 @@ END_MESSAGE_MAP()
 BOOL Calls::PreTranslateMessage(MSG* pMsg)
 {
 	BOOL catched = FALSE;
+	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+		CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+		CWnd *focus = GetFocus();
+		if (list && focus && (focus == list || list->IsChild(focus))) {
+			list->SetItemState(-1, LVIS_SELECTED, LVIS_SELECTED);
+			return TRUE;
+		}
+	}
 	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) {
 		CEdit* edit = (CEdit*)GetDlgItem(IDC_FILER_VALUE);
 		if (edit == GetFocus()) {
@@ -328,11 +321,10 @@ LRESULT Calls::OnContextMenu(WPARAM wParam,LPARAM lParam)
 			tracker->EnableMenuItem(ID_DELETE, FALSE);
 			tracker->AppendMenu(MF_SEPARATOR);
 			tracker->AppendMenu(MF_STRING, ID_LISTEN_CALL, Translate(_T("Listen this call")));
-			tracker->AppendMenu(MF_STRING, ID_RECORD_START, Translate(_T("Start record")));
-			tracker->AppendMenu(MF_STRING, ID_RECORD_STOP, Translate(_T("Stop record")));
-			tracker->AppendMenu(MF_STRING, ID_RECORD_MODE_BOTH, Translate(_T("Record both")));
-			tracker->AppendMenu(MF_STRING, ID_RECORD_MODE_LOCAL, Translate(_T("Record local")));
-			tracker->AppendMenu(MF_STRING, ID_RECORD_MODE_REMOTE, Translate(_T("Record remote")));
+			int recMode = GetSelectedRecordMode();
+			tracker->AppendMenu(MF_STRING | (recMode == RECORD_MODE_BOTH ? MF_CHECKED : 0), ID_RECORD_MODE_BOTH, Translate(_T("Record both")));
+			tracker->AppendMenu(MF_STRING | (recMode == RECORD_MODE_LOCAL ? MF_CHECKED : 0), ID_RECORD_MODE_LOCAL, Translate(_T("Record local")));
+			tracker->AppendMenu(MF_STRING | (recMode == RECORD_MODE_REMOTE ? MF_CHECKED : 0), ID_RECORD_MODE_REMOTE, Translate(_T("Record remote")));
 		}
 		else {
 			tracker->EnableMenuItem(ID_CALL, TRUE);
@@ -347,7 +339,7 @@ LRESULT Calls::OnContextMenu(WPARAM wParam,LPARAM lParam)
 		tracker->AppendMenu(0, MF_SEPARATOR);
 		CMenu importMenu;
 		importMenu.CreatePopupMenu();
-		importMenu.AppendMenu(MF_STRING, ID_IMPORT_GOOGLE, Translate(_T("Google CSV")));
+		importMenu.AppendMenu(MF_STRING, ID_IMPORT_GOOGLE, Translate(_T("CSV")));
 		tracker->AppendMenu(MF_POPUP, (UINT_PTR)importMenu.m_hMenu, Translate(_T("Import")));
 
 		tracker->TrackPopupMenu(0, x, y, this);
@@ -751,6 +743,7 @@ void Calls::OnNMDblclkCalls(NMHDR *pNMHDR, LRESULT *pResult)
 
 void Calls::OnMenuAddCallOutTask()
 {
+	addCallCallDlg->ResetForAdd();
 	if (!addCallCallDlg->IsWindowVisible()) {
 		addCallCallDlg->ShowWindow(SW_SHOW);
 	}
@@ -762,6 +755,7 @@ void Calls::OnMenuAddCallOutTask()
 
 void Calls::OnMenuAddSipAgent()
 {
+	addSipAgentDlg->ResetForAdd();
 	if (!addSipAgentDlg->IsWindowVisible()) {
 		addSipAgentDlg->ShowWindow(SW_SHOW);
 	}
@@ -812,12 +806,57 @@ void Calls::OnMenuChat()
 void Calls::OnMenuCopy()
 {
 	CListCtrl *list= (CListCtrl*)GetDlgItem(IDC_CALLS);
+	CString text = _T("Number,Name,Password,Domain,Called,DTMF,Type,Port,Duration,RegTimeout,DTMFDuration,AutoAnswer");
 	POSITION pos = list->GetFirstSelectedItemPosition();
-	if (pos)
+	while (pos)
 	{
 		int i = list->GetNextSelectedItem(pos);
 		Call *pCall = (Call *) list->GetItemData(i);
-		mainDlg->CopyStringToClipboard(pCall->number);
+		if (!pCall) {
+			continue;
+		}
+		CString line;
+		line.Format(_T("\r\n%s,%s,%s,%s,%s,%s,%d,%d,%d,%d,%d,%d"),
+			pCall->number,
+			pCall->name,
+			pCall->passwd,
+			pCall->domain,
+			pCall->called,
+			pCall->dtmf,
+			pCall->type,
+			pCall->port,
+			pCall->callduration,
+			pCall->regtimeout,
+			pCall->dtmfduration,
+			pCall->autoanswer);
+		text += line;
+	}
+	if (text.Find(_T("\r\n")) > 0) {
+		mainDlg->CopyStringToClipboard(text);
+	}
+}
+
+void Calls::OnMenuEdit()
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+	POSITION pos = list->GetFirstSelectedItemPosition();
+	if (!pos) {
+		return;
+	}
+	int i = list->GetNextSelectedItem(pos);
+	Call *pCall = (Call *)list->GetItemData(i);
+	if (!pCall) {
+		return;
+	}
+	if (pCall->type == EU_CALL_SIPAGENT) {
+		addSipAgentDlg->LoadForEdit(pCall);
+		addSipAgentDlg->ShowWindow(SW_SHOW);
+		addSipAgentDlg->SetForegroundWindow();
+	}
+	else {
+		addCallCallDlg->LoadForEdit(pCall);
+		addCallCallDlg->ShowWindow(SW_SHOW);
+		addCallCallDlg->SetForegroundWindow();
 	}
 }
 
@@ -872,122 +911,206 @@ bool Calls::Stop()
 	return ret;
 }
 
+bool Calls::ImportFromFile(const CString& path, CString& err, int* added, int* skipped)
+{
+	if (added) {
+		*added = 0;
+	}
+	if (skipped) {
+		*skipped = 0;
+	}
+	if (isFiltered()) {
+		filterReset();
+	}
+	CCSVFile CSVFile;
+	CSVFile.SetCodePage(CP_UTF8);
+	if (!CSVFile.Open(path, CCSVFile::modeRead | CFile::typeText | CFile::shareDenyWrite)) {
+		err = _T("cannot open file");
+		return false;
+	}
+	CStringArray arr;
+	int numberIndex = -1,
+		nameIndex = -1,
+		passwordIndex = -1,
+		domainIndex = -1,
+		calledIndex = -1,
+		dtmfIndex = -1,
+		typeIndex = -1,
+		portIndex = -1,
+		durationIndex = -1,
+		regtimeoutIndex = -1,
+		dtmfdurationInfex = -1,
+		autoanswerIndex = -1;
+	bool headerOk = false;
+	while (CSVFile.ReadData(arr)) {
+		if (numberIndex == -1) {
+			for (int i = 0; i < arr.GetCount(); i++) {
+				if (numberIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Number")) == 0) {
+					numberIndex = i;
+				}
+				if (nameIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Name")) == 0) {
+					nameIndex = i;
+				}
+				if (passwordIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Password")) == 0) {
+					passwordIndex = i;
+				}
+				if (domainIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Domain")) == 0) {
+					domainIndex = i;
+				}
+				if (calledIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Called")) == 0) {
+					calledIndex = i;
+				}
+				if (dtmfIndex == -1 && arr.GetAt(i).CompareNoCase(_T("DTMF")) == 0) {
+					dtmfIndex = i;
+				}
+				if (typeIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Type")) == 0) {
+					typeIndex = i;
+				}
+				if (portIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Port")) == 0) {
+					portIndex = i;
+				}
+				if (durationIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Duration")) == 0) {
+					durationIndex = i;
+				}
+				if (regtimeoutIndex == -1 && arr.GetAt(i).CompareNoCase(_T("RegTimeout")) == 0) {
+					regtimeoutIndex = i;
+				}
+				if (dtmfdurationInfex == -1 && arr.GetAt(i).CompareNoCase(_T("DTMFDuration")) == 0) {
+					dtmfdurationInfex = i;
+				}
+				if (autoanswerIndex == -1 && arr.GetAt(i).CompareNoCase(_T("AutoAnswer")) == 0) {
+					autoanswerIndex = i;
+				}
+			}
+			if (numberIndex == -1
+				|| nameIndex == -1
+				|| passwordIndex == -1
+				|| domainIndex == -1
+				|| calledIndex == -1
+				|| typeIndex == -1
+				|| portIndex == -1
+				|| durationIndex == -1
+				|| regtimeoutIndex == -1
+				|| autoanswerIndex == -1
+				|| dtmfIndex == -1
+				|| dtmfdurationInfex == -1) {
+				CSVFile.Close();
+				err = _T("unknown CSV format");
+				return false;
+			}
+			headerOk = true;
+		}
+		else if (arr.GetCount() > numberIndex
+			&& arr.GetCount() > nameIndex
+			&& arr.GetCount() > passwordIndex
+			&& arr.GetCount() > domainIndex
+			&& arr.GetCount() > calledIndex
+			&& arr.GetCount() > typeIndex
+			&& arr.GetCount() > portIndex
+			&& arr.GetCount() > durationIndex
+			&& arr.GetCount() > regtimeoutIndex
+			&& arr.GetCount() > autoanswerIndex
+			&& arr.GetCount() > dtmfIndex
+			&& arr.GetCount() > dtmfdurationInfex) {
+			if (Add(arr.GetAt(numberIndex),
+				arr.GetAt(nameIndex),
+				arr.GetAt(passwordIndex),
+				arr.GetAt(domainIndex),
+				arr.GetAt(calledIndex),
+				arr.GetAt(dtmfIndex),
+				_ttoi(arr.GetAt(typeIndex)),
+				_ttoi(arr.GetAt(portIndex)),
+				_ttoi(arr.GetAt(durationIndex)),
+				_ttoi(arr.GetAt(regtimeoutIndex)),
+				_ttoi(arr.GetAt(dtmfdurationInfex)),
+				_ttoi(arr.GetAt(autoanswerIndex)))) {
+				if (added) {
+					(*added)++;
+				}
+			}
+			else if (skipped) {
+				(*skipped)++;
+			}
+		}
+	}
+	CSVFile.Close();
+	if (!headerOk) {
+		err = _T("empty or invalid CSV");
+		return false;
+	}
+	return true;
+}
+
 void Calls::OnMenuImportGoogle()
 {
 	CFileDialog dlgFile(TRUE, _T("cvs"), 0, OFN_HIDEREADONLY, _T("CSV Files (*.csv)|*.csv|"), this);
 	if (dlgFile.DoModal() == IDOK) {
-		bool changed = false;
-		if (isFiltered()) {
-			filterReset();
+		CString err;
+		int added = 0, skipped = 0;
+		if (!ImportFromFile(dlgFile.GetPathName(), err, &added, &skipped)) {
+			AfxMessageBox(err.IsEmpty() ? _T("Unknown format") : err);
 		}
-		CCSVFile CSVFile;
-		CSVFile.SetCodePage(CP_UTF8);
-		if (CSVFile.Open(dlgFile.GetPathName(), CCSVFile::modeRead | CFile::typeText | CFile::shareDenyWrite)) {
-			CStringArray arr;
-			int numberIndex = -1,
-				nameIndex = -1,
-				passwordIndex = -1,
-				domainIndex = -1,
-				calledIndex = -1,
-				dtmfIndex = -1,
-				typeIndex = -1, 
-				portIndex = -1, 
-				durationIndex = -1, 
-				regtimeoutIndex = -1,
-				dtmfdurationInfex = -1,
-				autoanswerIndex = -1;
-			while (CSVFile.ReadData(arr)) {
-				if (numberIndex == -1) {
-					for (int i = 0; i < arr.GetCount(); i++) {
-						CString s = arr.GetAt(i);
-						if (numberIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Number")) == 0) {
-							numberIndex = i;
-						}
-						if (nameIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Name")) == 0) {
-							nameIndex = i;
-						}
-						if (passwordIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Password")) == 0) {
-							passwordIndex = i;
-						}
-						if (domainIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Domain")) == 0) {
-							domainIndex = i;
-						}
-						if (calledIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Called")) == 0) {
-							calledIndex = i;
-						}
-						if (dtmfIndex == -1 && arr.GetAt(i).CompareNoCase(_T("DTMF")) == 0) {
-							dtmfIndex = i;
-						}
-						if (typeIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Type")) == 0) {
-							typeIndex = i;
-						}
-						if (portIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Port")) == 0) {
-							portIndex = i;
-						}
-						if (durationIndex == -1 && arr.GetAt(i).CompareNoCase(_T("Duration")) == 0) {
-							durationIndex = i;
-						}
-						if (regtimeoutIndex == -1 && arr.GetAt(i).CompareNoCase(_T("RegTimeout")) == 0) {
-							regtimeoutIndex = i;
-						}
-						if (dtmfdurationInfex == -1 && arr.GetAt(i).CompareNoCase(_T("DTMFDuration")) == 0) {
-							dtmfdurationInfex = i;
-						}
-
-						if (autoanswerIndex == -1 && arr.GetAt(i).CompareNoCase(_T("AutoAnswer")) == 0) {
-							autoanswerIndex = i;
-						}
-					}
-					if (numberIndex == -1
-						|| nameIndex == -1 
-						|| passwordIndex == -1 
-						|| domainIndex == -1 
-						|| calledIndex == -1 
-						|| typeIndex == -1 
-						|| portIndex == -1 
-						|| durationIndex == -1 
-						|| regtimeoutIndex == -1 
-						|| autoanswerIndex == -1
-						|| dtmfIndex == -1
-						|| dtmfdurationInfex == -1) {
-						AfxMessageBox(_T("Unknown format"));
-						break;
-					}
-				}
-				else if (arr.GetCount() > numberIndex
-					&& arr.GetCount() > nameIndex
-					&& arr.GetCount() > passwordIndex
-					&& arr.GetCount() > domainIndex
-					&& arr.GetCount() > calledIndex
-					&& arr.GetCount() > typeIndex
-					&& arr.GetCount() > portIndex
-					&& arr.GetCount() > durationIndex
-					&& arr.GetCount() > regtimeoutIndex
-					&& arr.GetCount() > autoanswerIndex
-					&& arr.GetCount() > dtmfIndex
-					&& arr.GetCount() > dtmfdurationInfex) {
-					CString number = arr.GetAt(numberIndex);
-					CString name = arr.GetAt(nameIndex);
-					CString passwd = arr.GetAt(passwordIndex);
-					CString domain = arr.GetAt(domainIndex);
-					CString called = arr.GetAt(calledIndex);
-					CString type = arr.GetAt(typeIndex);
-					CString port = arr.GetAt(portIndex);
-					CString duration = arr.GetAt(durationIndex);
-					CString regtimeout = arr.GetAt(regtimeoutIndex);
-					CString autoanswer = arr.GetAt(autoanswerIndex); 
-					CString dtmf = arr.GetAt(dtmfIndex);
-					CString dtmfduration = arr.GetAt(dtmfdurationInfex);
-
-					Add(number,name,passwd,domain,called, dtmf,_ttoi(type),_ttoi(port),_ttoi(duration),_ttoi(regtimeout),_ttoi(dtmfduration),_ttoi(autoanswer));
-				}
-			}
-			CSVFile.Close();
+		else if (mainDlg) {
+			mainDlg->PJAccountAdd();
 		}
 	}
 }
 
-void Calls::Add(CString number, 
+Call* Calls::FindByNumber(const CString& number)
+{
+	CallsMapIt it = m_Calls.find(number);
+	if (it == m_Calls.end()) {
+		return NULL;
+	}
+	return &it->second;
+}
+
+bool Calls::DeleteByNumber(const CString& number)
+{
+	Call* pCall = FindByNumber(number);
+	if (!pCall) {
+		return false;
+	}
+	Delete(pCall->listIndex);
+	return true;
+}
+
+int Calls::DeleteAll()
+{
+	CListCtrl* list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+	if (!list) {
+		return 0;
+	}
+	int n = 0;
+	while (list->GetItemCount() > 0) {
+		Delete(0);
+		n++;
+	}
+	return n;
+}
+
+bool Calls::SetRecordModeForNumber(const CString& number, int mode)
+{
+	Call* pCall = FindByNumber(number);
+	if (!pCall) {
+		return false;
+	}
+	if (mode == RECORD_MODE_OFF) {
+		pCall->recordMode = RECORD_MODE_OFF;
+		StopCallRecord(pCall);
+		UpdateCallRowVisual(pCall);
+		return true;
+	}
+	if (pCall->recorder_id != PJSUA_INVALID_ID && pCall->recordMode != mode) {
+		StopCallRecord(pCall);
+	}
+	pCall->recordMode = mode;
+	StartCallRecord(pCall, mode);
+	UpdateCallRowVisual(pCall);
+	return true;
+}
+
+bool Calls::Add(CString number, 
 	CString name, 
 	CString passwd, 
 	CString domain, 
@@ -1001,7 +1124,7 @@ void Calls::Add(CString number,
 	int autoanswer)
 {
 	if (m_Calls.find(number) != m_Calls.end())
-		return;
+		return false;
 
 	//CListCtrl *list= (CListCtrl*)GetDlgItem(IDC_CALLS);
 	
@@ -1030,6 +1153,83 @@ void Calls::Add(CString number,
 	pCall->key = nextKey;
 	CallSave(pCall);
 	Insert(pCall, (int)m_Calls.size());
+	return true;
+}
+
+bool Calls::UpdateAt(int listIndex,
+	CString number,
+	CString name,
+	CString passwd,
+	CString domain,
+	CString called,
+	CString dtmf,
+	int type,
+	int port,
+	int duration,
+	int regtimeout,
+	int dtmfduration,
+	int autoanswer)
+{
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+	if (!list || listIndex < 0 || listIndex >= list->GetItemCount()) {
+		return false;
+	}
+	Call *pCall = (Call *)list->GetItemData(listIndex);
+	if (!pCall) {
+		return false;
+	}
+	number.Trim();
+	if (number.IsEmpty()) {
+		return false;
+	}
+	CString oldNumber = pCall->number;
+	if (number != oldNumber && m_Calls.find(number) != m_Calls.end()) {
+		AfxMessageBox(_T("number already exists!"));
+		return false;
+	}
+	Call data = *pCall;
+	data.number = number;
+	data.name = name;
+	data.passwd = passwd;
+	data.domain = domain;
+	data.called = called;
+	data.dtmf = dtmf;
+	data.type = type;
+	data.port = port;
+	data.callduration = duration;
+	data.regtimeout = regtimeout;
+	data.dtmfduration = dtmfduration;
+	data.autoanswer = autoanswer;
+	if (number != oldNumber) {
+		m_Calls.erase(oldNumber);
+		m_Calls[number] = data;
+		pCall = &m_Calls[number];
+		list->SetItemData(listIndex, (DWORD_PTR)pCall);
+	}
+	else {
+		*pCall = data;
+	}
+	pCall->listIndex = listIndex;
+	CallSave(pCall);
+	CString display = (pCall->name != pCall->number)
+		? pCall->name + _T(" (") + pCall->number + _T(")")
+		: pCall->name;
+	CString tmp;
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_NUMBER, display);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_NAME, pCall->name);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_PASSWD, pCall->passwd);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_DOMAIN, pCall->domain);
+	tmp.Format(_T("%d"), pCall->port);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_PORT, tmp);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_CALLED, pCall->called);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_DTMF, pCall->dtmf);
+	tmp.Format(_T("%d"), pCall->dtmfduration);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_DTMF_DURATION, tmp);
+	tmp.Format(_T("%d"), pCall->callduration);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_DURATION, tmp);
+	tmp.Format(_T("%d"), pCall->regtimeout);
+	list->SetItemText(listIndex, EU_CALLS_LIST_COLUMN_REGTIMEOUT, tmp);
+	return true;
 }
 
 void Calls::Delete(int i)
@@ -1290,7 +1490,7 @@ void Calls::Insert(Call *pCall, int pos)
 		tmp.Format(_T("%d"), pCall->regtimeout);
 		list->SetItemText(pos, EU_CALLS_LIST_COLUMN_REGTIMEOUT, tmp);
 		list->SetItemText(pos, EU_CALLS_LIST_COLUMN_STATUS, Translate(_T("UnRegistered")));
-		list->SetItemText(pos, EU_CALLS_LIST_COLUMN_RECORD, RecordModeText(ResolveRecordMode(pCall)));
+		list->SetItemText(pos, EU_CALLS_LIST_COLUMN_RECORD, RecordModeText(pCall->recordMode));
 		pCall->listIndex = pos;
 	}
 
@@ -1514,90 +1714,6 @@ void Calls::OnMakeCallFailed(pjsua_acc_id accid)
 	}
 }
 
-void Calls::CreateMediaBar()
-{
-	CWnd *list = GetDlgItem(IDC_CALLS);
-	if (!list) {
-		return;
-	}
-	CRect lr;
-	list->GetWindowRect(&lr);
-	ScreenToClient(&lr);
-	const int barH = 52;
-	list->SetWindowPos(NULL, lr.left, lr.top + barH, lr.Width(), lr.Height() - barH, SWP_NOZORDER);
-
-	DWORD style = WS_CHILD | WS_VISIBLE;
-	m_chkRecord.Create(Translate(_T("Record")), style | BS_AUTOCHECKBOX, CRect(4, 4, 70, 24), this, IDC_CALLS_RECORD_ENABLE);
-	m_cmbRecordMode.Create(style | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(74, 2, 160, 120), this, IDC_CALLS_RECORD_MODE);
-	m_cmbRecordMode.AddString(Translate(_T("Both")));
-	m_cmbRecordMode.AddString(Translate(_T("Local")));
-	m_cmbRecordMode.AddString(Translate(_T("Remote")));
-	m_cmbRecordScope.Create(style | CBS_DROPDOWNLIST | WS_VSCROLL, CRect(164, 2, 260, 120), this, IDC_CALLS_RECORD_SCOPE);
-	m_cmbRecordScope.AddString(Translate(_T("All")));
-	m_cmbRecordScope.AddString(Translate(_T("Selected")));
-	m_cmbRecordScope.AddString(Translate(_T("Max N")));
-	m_editRecordMax.Create(style | WS_BORDER | ES_NUMBER, CRect(264, 4, 310, 24), this, IDC_CALLS_RECORD_MAX);
-	m_editRecordDir.Create(style | WS_BORDER, CRect(314, 4, 520, 24), this, IDC_CALLS_RECORD_DIR);
-	m_chkMicBroadcast.Create(Translate(_T("Mic broadcast")), style | BS_AUTOCHECKBOX, CRect(4, 28, 140, 48), this, IDC_CALLS_MIC_BROADCAST);
-	m_lblListen.Create(_T(""), style | SS_LEFT, CRect(150, 30, 520, 48), this, IDC_CALLS_LISTEN_HINT);
-
-	CFont *font = GetFont();
-	m_chkRecord.SetFont(font);
-	m_cmbRecordMode.SetFont(font);
-	m_cmbRecordScope.SetFont(font);
-	m_editRecordMax.SetFont(font);
-	m_editRecordDir.SetFont(font);
-	m_chkMicBroadcast.SetFont(font);
-	m_lblListen.SetFont(font);
-	LoadMediaBarFromSettings();
-}
-
-void Calls::LoadMediaBarFromSettings()
-{
-	m_chkRecord.SetCheck(accountSettings.recordEnable ? BST_CHECKED : BST_UNCHECKED);
-	int modeSel = accountSettings.recordMode - RECORD_MODE_BOTH;
-	if (modeSel < 0 || modeSel > 2) {
-		modeSel = 0;
-	}
-	m_cmbRecordMode.SetCurSel(modeSel);
-	m_cmbRecordScope.SetCurSel(accountSettings.recordScope);
-	CString maxStr;
-	maxStr.Format(_T("%d"), accountSettings.recordMax);
-	m_editRecordMax.SetWindowText(maxStr);
-	m_editRecordDir.SetWindowText(accountSettings.recordDir);
-	m_chkMicBroadcast.SetCheck(accountSettings.micBroadcast ? BST_CHECKED : BST_UNCHECKED);
-	UpdateListenHint();
-}
-
-void Calls::SaveMediaBarToSettings()
-{
-	accountSettings.recordEnable = m_chkRecord.GetCheck() == BST_CHECKED;
-	accountSettings.recordMode = RECORD_MODE_BOTH + m_cmbRecordMode.GetCurSel();
-	accountSettings.recordScope = m_cmbRecordScope.GetCurSel();
-	CString maxStr;
-	m_editRecordMax.GetWindowText(maxStr);
-	accountSettings.recordMax = _ttoi(maxStr);
-	if (accountSettings.recordMax < 1) {
-		accountSettings.recordMax = 10;
-	}
-	m_editRecordDir.GetWindowText(accountSettings.recordDir);
-	if (accountSettings.recordDir.IsEmpty()) {
-		accountSettings.recordDir = accountSettings.pathExe + _T("\\Recordings");
-	}
-	accountSettings.SettingsSave();
-}
-
-void Calls::OnRecordSettingsChanged()
-{
-	SaveMediaBarToSettings();
-}
-
-void Calls::OnMicBroadcastClicked()
-{
-	SaveMediaBarToSettings();
-	SetMicBroadcast(m_chkMicBroadcast.GetCheck() == BST_CHECKED);
-}
-
 void Calls::UpdateListenHint()
 {
 	CString hint;
@@ -1607,7 +1723,9 @@ void Calls::UpdateListenHint()
 	else {
 		hint.Format(_T("%s %s"), Translate(_T("Listen:")), m_listenNumber);
 	}
-	m_lblListen.SetWindowText(hint);
+	if (mainDlg) {
+		mainDlg->SetListenHintText(hint);
+	}
 }
 
 CString Calls::RecordModeText(int mode)
@@ -1790,18 +1908,15 @@ void Calls::UpdateCallRowVisual(Call *pCall, int defaultImage)
 		}
 	}
 	list->SetItem(pCall->listIndex, 0, LVIF_IMAGE, NULL, image, 0, 0, 0);
-	CString recText = Translate(_T("Off"));
-	if (pCall->recorder_id != PJSUA_INVALID_ID) {
-		recText = RecordModeText(ResolveRecordMode(pCall));
-	}
-	else if (pCall->recordMode > RECORD_MODE_OFF) {
-		recText = RecordModeText(pCall->recordMode);
-	}
+	CString recText = RecordModeText(pCall->recordMode);
 	list->SetItemText(pCall->listIndex, EU_CALLS_LIST_COLUMN_RECORD, recText);
 	CString status = list->GetItemText(pCall->listIndex, EU_CALLS_LIST_COLUMN_STATUS);
+	CString listenTag;
+	listenTag.Format(_T(" [%s]"), Translate(_T("Listen")));
 	status.Replace(_T(" [Listen]"), _T(""));
+	status.Replace(listenTag, _T(""));
 	if (pCall->listening) {
-		status += _T(" [Listen]");
+		status += listenTag;
 	}
 	list->SetItemText(pCall->listIndex, EU_CALLS_LIST_COLUMN_STATUS, status);
 }
@@ -1811,16 +1926,10 @@ int Calls::ResolveRecordMode(Call *pCall)
 	if (!pCall) {
 		return RECORD_MODE_OFF;
 	}
-	if (pCall->recordMode == RECORD_MODE_OFF) {
-		return RECORD_MODE_OFF;
-	}
-	if (pCall->recordMode >= RECORD_MODE_BOTH) {
+	if (pCall->recordMode >= RECORD_MODE_BOTH && pCall->recordMode <= RECORD_MODE_REMOTE) {
 		return pCall->recordMode;
 	}
-	if (!accountSettings.recordEnable) {
-		return RECORD_MODE_OFF;
-	}
-	return accountSettings.recordMode;
+	return RECORD_MODE_OFF;
 }
 
 bool Calls::ShouldStartRecord(Call *pCall)
@@ -1828,23 +1937,7 @@ bool Calls::ShouldStartRecord(Call *pCall)
 	if (!pCall || pCall->recorder_id != PJSUA_INVALID_ID) {
 		return false;
 	}
-	if (pCall->recordMode == RECORD_MODE_OFF) {
-		return false;
-	}
-	if (pCall->recordMode >= RECORD_MODE_BOTH) {
-		return true;
-	}
-	if (!accountSettings.recordEnable) {
-		return false;
-	}
-	if (accountSettings.recordScope == RECORD_SCOPE_ALL) {
-		return true;
-	}
-	if (accountSettings.recordScope == RECORD_SCOPE_SELECTED) {
-		CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
-		return list && (list->GetItemState(pCall->listIndex, LVIS_SELECTED) & LVIS_SELECTED);
-	}
-	return m_recordingCount < accountSettings.recordMax;
+	return ResolveRecordMode(pCall) >= RECORD_MODE_BOTH;
 }
 
 void Calls::ApplyRecordConnect(Call *pCall)
@@ -1874,7 +1967,7 @@ void Calls::ApplyRecordConnect(Call *pCall)
 
 void Calls::StartCallRecord(Call *pCall, int mode)
 {
-	if (!pCall || pCall->recorder_id != PJSUA_INVALID_ID || pjsua_var.state != PJSUA_STATE_RUNNING) {
+	if (!pCall || pCall->recorder_id != PJSUA_INVALID_ID) {
 		return;
 	}
 	if (mode < RECORD_MODE_BOTH || mode > RECORD_MODE_REMOTE) {
@@ -1882,6 +1975,15 @@ void Calls::StartCallRecord(Call *pCall, int mode)
 	}
 	if (mode < RECORD_MODE_BOTH) {
 		return;
+	}
+	if (pjsua_var.state != PJSUA_STATE_RUNNING
+		|| pCall->callid == PJSUA_INVALID_ID
+		|| pCall->callStatus != PJSIP_INV_STATE_CONFIRMED) {
+		UpdateCallRowVisual(pCall);
+		return;
+	}
+	if (accountSettings.recordDir.IsEmpty()) {
+		accountSettings.recordDir = accountSettings.pathExe + _T("\\records");
 	}
 	CreateDirectory(accountSettings.recordDir, NULL);
 	CTime now = CTime::GetCurrentTime();
@@ -1990,66 +2092,74 @@ void Calls::OnMenuListenCall()
 	}
 }
 
-void Calls::OnMenuRecordStart()
+int Calls::GetSelectedRecordMode()
 {
-	Call *pCall = GetSelectedCall(this);
-	if (pCall) {
-		if (pCall->recordMode == RECORD_MODE_FOLLOW) {
-			pCall->recordMode = ResolveRecordMode(pCall);
-			if (pCall->recordMode < RECORD_MODE_BOTH) {
-				pCall->recordMode = RECORD_MODE_BOTH;
-			}
-		}
-		StartCallRecord(pCall, pCall->recordMode);
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+	if (!list) {
+		return RECORD_MODE_OFF;
 	}
+	int mode = RECORD_MODE_OFF;
+	bool first = true;
+	POSITION pos = list->GetFirstSelectedItemPosition();
+	while (pos) {
+		int i = list->GetNextSelectedItem(pos);
+		Call *pCall = (Call *)list->GetItemData(i);
+		if (!pCall) {
+			continue;
+		}
+		if (first) {
+			mode = pCall->recordMode;
+			first = false;
+		}
+		else if (pCall->recordMode != mode) {
+			return RECORD_MODE_OFF;
+		}
+	}
+	return first ? RECORD_MODE_OFF : mode;
 }
 
-void Calls::OnMenuRecordStop()
+void Calls::ApplyRecordMode(int mode)
 {
-	Call *pCall = GetSelectedCall(this);
-	if (pCall) {
-		pCall->recordMode = RECORD_MODE_OFF;
-		StopCallRecord(pCall);
+	CListCtrl *list = (CListCtrl*)GetDlgItem(IDC_CALLS);
+	if (!list) {
+		return;
+	}
+	bool turnOff = (GetSelectedRecordMode() == mode);
+	POSITION pos = list->GetFirstSelectedItemPosition();
+	while (pos) {
+		int i = list->GetNextSelectedItem(pos);
+		Call *pCall = (Call *)list->GetItemData(i);
+		if (!pCall) {
+			continue;
+		}
+		if (turnOff) {
+			pCall->recordMode = RECORD_MODE_OFF;
+			StopCallRecord(pCall);
+		}
+		else {
+			if (pCall->recorder_id != PJSUA_INVALID_ID && pCall->recordMode != mode) {
+				StopCallRecord(pCall);
+			}
+			pCall->recordMode = mode;
+			StartCallRecord(pCall, mode);
+			UpdateCallRowVisual(pCall);
+		}
 	}
 }
 
 void Calls::OnMenuRecordModeBoth()
 {
-	Call *pCall = GetSelectedCall(this);
-	if (!pCall) {
-		return;
-	}
-	pCall->recordMode = RECORD_MODE_BOTH;
-	if (pCall->recorder_id != PJSUA_INVALID_ID) {
-		StopCallRecord(pCall);
-	}
-	StartCallRecord(pCall, RECORD_MODE_BOTH);
+	ApplyRecordMode(RECORD_MODE_BOTH);
 }
 
 void Calls::OnMenuRecordModeLocal()
 {
-	Call *pCall = GetSelectedCall(this);
-	if (!pCall) {
-		return;
-	}
-	pCall->recordMode = RECORD_MODE_LOCAL;
-	if (pCall->recorder_id != PJSUA_INVALID_ID) {
-		StopCallRecord(pCall);
-	}
-	StartCallRecord(pCall, RECORD_MODE_LOCAL);
+	ApplyRecordMode(RECORD_MODE_LOCAL);
 }
 
 void Calls::OnMenuRecordModeRemote()
 {
-	Call *pCall = GetSelectedCall(this);
-	if (!pCall) {
-		return;
-	}
-	pCall->recordMode = RECORD_MODE_REMOTE;
-	if (pCall->recorder_id != PJSUA_INVALID_ID) {
-		StopCallRecord(pCall);
-	}
-	StartCallRecord(pCall, RECORD_MODE_REMOTE);
+	ApplyRecordMode(RECORD_MODE_REMOTE);
 }
 
 void Calls::OnCustomDrawCalls(NMHDR *pNMHDR, LRESULT *pResult)

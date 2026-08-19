@@ -23,6 +23,7 @@
 #include "mainDlg.h"
 #include "const.h"
 #include "settings.h"
+#include "Cli.h"
 
 #include "Strsafe.h"
 
@@ -156,6 +157,10 @@ BOOL CALLBACK MsipEnumWindowsProc(HWND hWnd, LPARAM lParam)
 
 BOOL CSmcPSipApp::InitInstance()
 {
+	if (CliIsCommandLine(m_lpCmdLine)) {
+		int code = CliClientMain(m_lpCmdLine);
+		ExitProcess((UINT)code);
+	}
 	SetUnhandledExceptionFilter(ExceptionFilter);
 	MsipEnumWindowsProcData data;
 	data.hInst = AfxGetInstanceHandle();

@@ -71,6 +71,26 @@ cd smc-psip
 
 录音文件名格式：`{号码}_{yyyyMMddHHmmss}_{both|local|remote}.wav`。
 
+## 命令行（给 AI agent）
+
+先启动图形界面，再用同一份 exe 发命令。每条命令输出**一行 JSON**（UTF-8），便于脚本和 agent 解析。
+
+```bat
+smc-psip.exe
+smc-psip.exe cli help
+smc-psip.exe cli schema
+smc-psip.exe cli status
+smc-psip.exe cli add-agent --number 990001 --password 123456 --domain 192.168.2.100 --count 10 --auto-answer
+smc-psip.exe cli add-call --number 880001 --password 123456 --domain 192.168.2.100 --called 990000 --count 5 --inc-number --dtmf 123#
+smc-psip.exe cli import --file import_calls_template.csv
+smc-psip.exe cli start
+smc-psip.exe cli list --type agent
+smc-psip.exe cli record --number 990001 --mode both
+smc-psip.exe cli stop
+```
+
+退出码：`0` 成功，`1` 命令失败，`2` 界面未运行，`3` 参数错误。`help` / `schema` / `version` 不需要已打开窗口。
+
 ---
 
 # 操作说明

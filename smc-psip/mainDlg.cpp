@@ -28,6 +28,7 @@
 #include "langpack.h"
 #include "jumplist.h"
 #include "atlenc.h"
+#include "Cli.h"
 
 #include <io.h>
 #include <afxinet.h>
@@ -1375,6 +1376,7 @@ CMainDlg::~CMainDlg(void)
 
 void CMainDlg::OnDestroy()
 {
+	CliServerStop();
 	if (mmNotificationClient) {
 		delete mmNotificationClient;
 	}
@@ -1428,6 +1430,7 @@ BEGIN_MESSAGE_MAP(CMainDlg, CBaseDialog)
 	ON_BN_CLICKED(IDC_MAIN_MENU, OnBnClickedMenu)
 	ON_BN_CLICKED(IDC_MAIN_START, OnBnClickedStart)
 	ON_BN_CLICKED(IDC_MAIN_STOP, OnBnClickedStop)
+	ON_BN_CLICKED(IDC_CALLS_MIC_BROADCAST, OnMicBroadcastClicked)
 	ON_MESSAGE(UM_UPDATEWINDOWTEXT, OnUpdateWindowText)
 	ON_MESSAGE(UM_NOTIFYICON, onTrayNotify)
 	ON_MESSAGE(UM_CREATE_RINGING, onCreateRingingDlg)
@@ -1445,6 +1448,7 @@ BEGIN_MESSAGE_MAP(CMainDlg, CBaseDialog)
 	ON_MESSAGE(UM_USERS_DIRECTORY, onUsersDirectoryLoaded)
 	ON_MESSAGE(WM_POWERBROADCAST, onPowerBroadcast)
 	ON_MESSAGE(WM_COPYDATA, onCopyData)
+	ON_MESSAGE(UM_CLI_REQUEST, OnCliRequest)
 	ON_MESSAGE(UM_CALL_ANSWER, onCallAnswer)
 	ON_MESSAGE(UM_CALL_HANGUP, onCallHangup)
 	ON_MESSAGE(UM_TAB_ICON_UPDATE, onTabIconUpdate)
@@ -1518,6 +1522,63 @@ void CMainDlg::OnBnClickedStop()
 	//{{ -ddh 2020-7-10 9:51:10
 	PlayerMultipleStop();
 	//}}
+}
+
+void CMainDlg::CreateListenToolbar()
+{
+	CRect startRect;
+	m_ButtonStart.GetWindowRect(&startRect);
+	ScreenToClient(&startRect);
+	int y = startRect.top;
+	int h = startRect.Height() > 16 ? startRect.Height() : 16;
+	const int listenW = 110;
+	const int micW = 100;
+	int listenRight = startRect.left - 4;
+	int listenLeft = listenRight - listenW;
+	int micRight = listenLeft - 4;
+	int micLeft = micRight - micW;
+	DWORD style = WS_CHILD | WS_VISIBLE;
+	m_chkMicBroadcast.Create(Translate(_T("Mic broadcast")), style | BS_AUTOCHECKBOX, CRect(micLeft, y, micRight, y + h), this, IDC_CALLS_MIC_BROADCAST);
+	m_lblListen.Create(Translate(_T("Listen: none")), style | SS_LEFT | SS_CENTERIMAGE, CRect(listenLeft, y, listenRight, y + h), this, IDC_CALLS_LISTEN_HINT);
+	CFont *font = GetFont();
+	m_chkMicBroadcast.SetFont(font);
+	m_lblListen.SetFont(font);
+	m_chkMicBroadcast.SetCheck(accountSettings.micBroadcast ? BST_CHECKED : BST_UNCHECKED);
+	AutoMove(m_chkMicBroadcast.m_hWnd, 80, 0, 0, 0);
+	AutoMove(m_lblListen.m_hWnd, 86, 0, 0, 0);
+}
+
+void CMainDlg::SetListenHintText(const CString& text)
+{
+	if (m_lblListen.GetSafeHwnd()) {
+		m_lblListen.SetWindowText(text);
+	}
+}
+
+void CMainDlg::ApplyMicBroadcast(bool enable)
+{
+	if (m_chkMicBroadcast.GetSafeHwnd()) {
+		m_chkMicBroadcast.SetCheck(enable ? BST_CHECKED : BST_UNCHECKED);
+	}
+	accountSettings.micBroadcast = enable;
+	accountSettings.SettingsSave();
+	if (pageCalls) {
+		pageCalls->SetMicBroadcast(enable);
+	}
+}
+
+void CMainDlg::OnMicBroadcastClicked()
+{
+	ApplyMicBroadcast(m_chkMicBroadcast.GetCheck() == BST_CHECKED);
+}
+
+LRESULT CMainDlg::OnCliRequest(WPARAM, LPARAM lParam)
+{
+	CliJob* job = (CliJob*)lParam;
+	if (job) {
+		job->response = CliExecute(job->request);
+	}
+	return 0;
 }
 
 CMainDlg::CMainDlg(CWnd* pParent /*=NULL*/)
@@ -1799,6 +1860,7 @@ BOOL CMainDlg::OnInitDialog()
 	AutoMove(m_ButtonStart.m_hWnd, 92, 0, 0, 0);
 	AutoMove(m_ButtonStop.m_hWnd, 96, 0, 0, 0);
 	AutoMove(m_ButtonMenu.m_hWnd, 100, 0, 0, 0);
+	CreateListenToolbar();
 
 	BYTE offset = tabRect.bottom - 1;
 	if (accountSettings.singleMode)
@@ -1870,6 +1932,7 @@ void CMainDlg::OnCreated()
 		theApp.m_lpCmdLine = NULL;
 	}
 
+	CliServerStart();
 	PJAccountAdd();
 
 
@@ -4303,48 +4366,193 @@ void CMainDlg::AccountSettingsPendingSave()
 	SetTimer(IDT_TIMER_SAVE, 5000, NULL);
 }
 
-void CMainDlg::CheckUpdates()
+static CString Utf8ToCString(const CStringA& utf8)
 {
-	CInternetSession session;
-	try {
-		CHttpFile* pFile;
-		CString url = _T("http://update.seami.cloud/?version=");
-		url.Append(_T(_GLOBAL_VERSION));
-#ifndef _GLOBAL_VIDEO
-		url.Append(_T("&lite=1"));
-#endif
-		pFile = (CHttpFile*)session.OpenURL(url, NULL, INTERNET_FLAG_TRANSFER_ASCII | INTERNET_FLAG_RELOAD | INTERNET_FLAG_DONT_CACHE);
-		if (pFile)
-		{
-			DWORD dwStatusCode;
-			pFile->QueryInfoStatusCode(dwStatusCode);
-			if (dwStatusCode == 202) {
-				CString caption;
-				caption.Format(_T("%s %s"), _T(_GLOBAL_NAME), Translate(_T("Update Available")));
-				CString message = Translate(_T("Do you want to update now?"));
-				CStringA body;
-				int i;
-				UINT len = 0;
-				do {
-					LPSTR p = body.GetBuffer(len + 1024);
-					i = pFile->Read(p + len, 1024);
-					len += i;
-					body.ReleaseBuffer(len);
-				} while (i > 0);
-				//--
-				if (!body.IsEmpty()) {
-					message.AppendFormat(_T("\r\n\r\n%s"), CString(body));
+	if (utf8.IsEmpty()) {
+		return CString();
+	}
+	int n = MultiByteToWideChar(CP_UTF8, 0, utf8, utf8.GetLength(), NULL, 0);
+	if (n <= 0) {
+		return CString();
+	}
+	CString w;
+	LPWSTR buf = w.GetBuffer(n);
+	MultiByteToWideChar(CP_UTF8, 0, utf8, utf8.GetLength(), buf, n);
+	w.ReleaseBuffer(n);
+	return w;
+}
+
+static bool JsonGetString(const CStringA& json, const char* key, CStringA& out)
+{
+	CStringA needle;
+	needle.Format("\"%s\"", key);
+	int pos = json.Find(needle);
+	if (pos < 0) {
+		return false;
+	}
+	pos += needle.GetLength();
+	while (pos < json.GetLength() && (json[pos] == ' ' || json[pos] == '\t' || json[pos] == '\r' || json[pos] == '\n' || json[pos] == ':')) {
+		pos++;
+	}
+	if (pos >= json.GetLength() || json[pos] != '"') {
+		return false;
+	}
+	pos++;
+	out.Empty();
+	while (pos < json.GetLength()) {
+		unsigned char c = (unsigned char)json[pos++];
+		if (c == '"') {
+			break;
+		}
+		if (c == '\\' && pos < json.GetLength()) {
+			unsigned char e = (unsigned char)json[pos++];
+			if (e == 'n') {
+				out += '\n';
+			}
+			else if (e == 'r') {
+				out += '\r';
+			}
+			else if (e == 't') {
+				out += '\t';
+			}
+			else if (e == 'u' && pos + 4 <= json.GetLength()) {
+				char hex[5] = { 0 };
+				memcpy(hex, (LPCSTR)json + pos, 4);
+				pos += 4;
+				unsigned code = (unsigned)strtoul(hex, NULL, 16);
+				if (code < 0x80) {
+					out += (char)code;
 				}
-				if (::MessageBox(this->m_hWnd, message, caption, MB_YESNO | MB_ICONQUESTION) == IDYES)
-				{
-					OpenURL(_T("http://www.seami.cloud/downloads"));
+				else if (code < 0x800) {
+					out += (char)(0xC0 | (code >> 6));
+					out += (char)(0x80 | (code & 0x3F));
+				}
+				else {
+					out += (char)(0xE0 | (code >> 12));
+					out += (char)(0x80 | ((code >> 6) & 0x3F));
+					out += (char)(0x80 | (code & 0x3F));
 				}
 			}
-			pFile->Close();
+			else {
+				out += (char)e;
+			}
 		}
+		else {
+			out += (char)c;
+		}
+	}
+	return true;
+}
+
+static void ParseVersionParts(const CString& ver, int& major, int& minor, int& patch)
+{
+	major = minor = patch = 0;
+	CString t = ver;
+	t.Trim();
+	if (!t.IsEmpty() && (t[0] == _T('v') || t[0] == _T('V'))) {
+		t = t.Mid(1);
+	}
+	_stscanf(t, _T("%d.%d.%d"), &major, &minor, &patch);
+}
+
+static int CompareVersionTag(const CString& remote, const CString& local)
+{
+	int ra, rb, rc, la, lb, lc;
+	ParseVersionParts(remote, ra, rb, rc);
+	ParseVersionParts(local, la, lb, lc);
+	if (ra != la) {
+		return ra - la;
+	}
+	if (rb != lb) {
+		return rb - lb;
+	}
+	return rc - lc;
+}
+
+void CMainDlg::CheckUpdates()
+{
+	CInternetSession session(_T(_GLOBAL_NAME) _T("/") _T(_GLOBAL_VERSION));
+	CHttpConnection* pConn = NULL;
+	CHttpFile* pFile = NULL;
+	try {
+		pConn = session.GetHttpConnection(_T(_GLOBAL_UPDATE_HOST), INTERNET_FLAG_SECURE, INTERNET_DEFAULT_HTTPS_PORT);
+		if (!pConn) {
+			session.Close();
+			return;
+		}
+		pFile = pConn->OpenRequest(
+			CHttpConnection::HTTP_VERB_GET,
+			_T(_GLOBAL_UPDATE_PATH),
+			NULL, 1, NULL, NULL,
+			INTERNET_FLAG_SECURE | INTERNET_FLAG_RELOAD | INTERNET_FLAG_DONT_CACHE | INTERNET_FLAG_NO_COOKIES);
+		if (!pFile) {
+			pConn->Close();
+			delete pConn;
+			session.Close();
+			return;
+		}
+		pFile->AddRequestHeaders(_T("Accept: application/vnd.github+json"));
+		pFile->SendRequest();
+		DWORD dwStatusCode = 0;
+		pFile->QueryInfoStatusCode(dwStatusCode);
+		if (dwStatusCode == 200) {
+			CStringA json;
+			int i;
+			UINT len = 0;
+			do {
+				LPSTR p = json.GetBuffer(len + 1024);
+				i = pFile->Read(p + len, 1024);
+				len += i;
+				json.ReleaseBuffer(len);
+			} while (i > 0);
+
+			CStringA tagA, urlA, bodyA;
+			if (JsonGetString(json, "tag_name", tagA)) {
+				CString tag = Utf8ToCString(tagA);
+				if (CompareVersionTag(tag, _T(_GLOBAL_VERSION)) > 0) {
+					CString page = _T(_GLOBAL_UPDATE_PAGE);
+					if (JsonGetString(json, "html_url", urlA) && !urlA.IsEmpty()) {
+						page = Utf8ToCString(urlA);
+					}
+					CString caption;
+					caption.Format(_T("%s %s"), _T(_GLOBAL_NAME), Translate(_T("Update Available")));
+					CString message = Translate(_T("Do you want to update now?"));
+					message.AppendFormat(_T("\r\n%s %s"), Translate(_T("Latest")), tag);
+					if (JsonGetString(json, "body", bodyA) && !bodyA.IsEmpty()) {
+						CString notes = Utf8ToCString(bodyA);
+						notes.Trim();
+						if (notes.GetLength() > 2000) {
+							notes = notes.Left(2000) + _T("...");
+						}
+						if (!notes.IsEmpty()) {
+							message.AppendFormat(_T("\r\n\r\n%s"), notes);
+						}
+					}
+					if (::MessageBox(this->m_hWnd, message, caption, MB_YESNO | MB_ICONQUESTION) == IDYES) {
+						OpenURL(page);
+					}
+				}
+			}
+		}
+		pFile->Close();
+		delete pFile;
+		pFile = NULL;
+		pConn->Close();
+		delete pConn;
+		pConn = NULL;
 		session.Close();
 	}
-	catch (CInternetException* e) {}
+	catch (CInternetException* e) {
+		if (pFile) {
+			pFile->Close();
+			delete pFile;
+		}
+		if (pConn) {
+			pConn->Close();
+			delete pConn;
+		}
+		e->Delete();
+	}
 }
 
 #ifdef _GLOBAL_VIDEO

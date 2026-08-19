@@ -22,6 +22,7 @@
 #include "settings.h"
 #include "Preview.h"
 #include "langpack.h"
+#include <shlobj.h>
 
 SettingsDlg::SettingsDlg(CWnd* pParent /*=NULL*/)
 	: CDialog(SettingsDlg::IDD, pParent)
@@ -53,7 +54,20 @@ BOOL SettingsDlg::OnInitDialog()
 
 	TranslateDialog(this->m_hWnd);
 
+	combobox = (CComboBox*)GetDlgItem(IDC_SETTINGS_LANGUAGE);
+	combobox->AddString(_T("English"));
+	combobox->AddString(_T("\x7B80\x4F53\x4E2D\x6587"));
+	if (accountSettings.language.CompareNoCase(_T("zh-CN")) == 0
+		|| accountSettings.language.CompareNoCase(_T("zh")) == 0
+		|| accountSettings.language.CompareNoCase(_T("zh_CN")) == 0) {
+		combobox->SetCurSel(1);
+	}
+	else {
+		combobox->SetCurSel(0);
+	}
+
 	GetDlgItem(IDC_SETTINGS_RINGING_SOUND)->SetWindowText(accountSettings.ringingSound);
+	GetDlgItem(IDC_SETTINGS_RECORD_DIR)->SetWindowText(accountSettings.recordDir);
 
 	pjmedia_aud_dev_info aud_dev_info[128];
 	count = 128;
@@ -336,6 +350,7 @@ BEGIN_MESSAGE_MAP(SettingsDlg, CDialog)
 	ON_BN_CLICKED(IDC_SETTINGS_PREVIEW, &SettingsDlg::OnBnClickedPreview)
 #endif
 	ON_BN_CLICKED(IDC_SETTINGS_BROWSE, &SettingsDlg::OnBnClickedBrowse)
+	ON_BN_CLICKED(IDC_SETTINGS_BROWSE_RECORD, &SettingsDlg::OnBnClickedBrowseRecord)
 	ON_EN_CHANGE(IDC_SETTINGS_RINGING_SOUND, &SettingsDlg::OnEnChangeRingingSound)
 	ON_BN_CLICKED(IDC_SETTINGS_DEFAULT, &SettingsDlg::OnBnClickedDefault)
 END_MESSAGE_MAP()
@@ -361,6 +376,7 @@ void SettingsDlg::OnBnClickedOk()
 LRESULT SettingsDlg::OnUpdateSettings(WPARAM wParam, LPARAM lParam)
 {
 	CString str; 
+	CString oldLanguage = accountSettings.language;
 
 	CComboBox *combobox;
 	int i;
@@ -382,6 +398,15 @@ LRESULT SettingsDlg::OnUpdateSettings(WPARAM wParam, LPARAM lParam)
 	{
 		accountSettings.audioRingDevice = _T("");
 	}
+
+	GetDlgItem(IDC_SETTINGS_RECORD_DIR)->GetWindowText(accountSettings.recordDir);
+	accountSettings.recordDir.Trim();
+	if (accountSettings.recordDir.IsEmpty()) {
+		accountSettings.recordDir = accountSettings.pathExe + _T("\\records");
+	}
+
+	combobox = (CComboBox*)GetDlgItem(IDC_SETTINGS_LANGUAGE);
+	accountSettings.language = (combobox->GetCurSel() == 1) ? _T("zh-CN") : _T("en");
 
 	accountSettings.micAmplification = ((CButton*)GetDlgItem(IDC_SETTINGS_MIC_AMPLIF))->GetCheck();
 	accountSettings.swLevelAdjustment = ((CButton*)GetDlgItem(IDC_SETTINGS_SW_ADJUST))->GetCheck();
@@ -496,8 +521,30 @@ LRESULT SettingsDlg::OnUpdateSettings(WPARAM wParam, LPARAM lParam)
 	mainDlg->PJCreate();
 	mainDlg->PJAccountAdd();
 
+	if (oldLanguage.CompareNoCase(accountSettings.language) != 0) {
+		AfxMessageBox(Translate(_T("You need to restart application for the changes to take effect.")));
+	}
+
 	OnClose();
 	return 0;
+}
+
+void SettingsDlg::OnBnClickedBrowseRecord()
+{
+	BROWSEINFO bi;
+	ZeroMemory(&bi, sizeof(bi));
+	bi.hwndOwner = m_hWnd;
+	CString title = Translate(_T("Record Directory"));
+	bi.lpszTitle = title;
+	bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+	LPITEMIDLIST pidl = SHBrowseForFolder(&bi);
+	if (pidl) {
+		TCHAR path[MAX_PATH];
+		if (SHGetPathFromIDList(pidl, path)) {
+			GetDlgItem(IDC_SETTINGS_RECORD_DIR)->SetWindowText(path);
+		}
+		CoTaskMemFree(pidl);
+	}
 }
 
 void SettingsDlg::OnBnClickedBrowse()

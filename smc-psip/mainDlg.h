@@ -108,6 +108,8 @@ public:
 	void AccountSettingsPendingSave();
 	void UpdateSoundDevicesIds();
 	void PlayerStop();
+	void SetListenHintText(const CString& text);
+	void ApplyMicBroadcast(bool enable);
 
 #ifdef _GLOBAL_VIDEO
 	Preview* previewWin;
@@ -263,6 +265,7 @@ protected:
 	afx_msg LRESULT onPagerStatus(WPARAM, LPARAM);
 	afx_msg LRESULT onBuddyState(WPARAM, LPARAM);
 	afx_msg LRESULT onCopyData(WPARAM, LPARAM);
+	afx_msg LRESULT OnCliRequest(WPARAM, LPARAM);
 	//afx_msg LRESULT CreationComplete(WPARAM, LPARAM);
 	DECLARE_MESSAGE_MAP()
 public:
@@ -273,6 +276,7 @@ public:
 	afx_msg void OnBnClickedMenu();
 	afx_msg void OnBnClickedStart();
 	afx_msg void OnBnClickedStop();
+	afx_msg void OnMicBroadcastClicked();
 	afx_msg void OnClose();
 	afx_msg void OnContextMenu(CWnd* pWnd, CPoint point);
 	afx_msg BOOL OnDeviceChange(UINT nEventType, DWORD_PTR dwData);
@@ -316,6 +320,9 @@ private:
 	CButton m_ButtonMenu;
 	CButton m_ButtonStart;
 	CButton m_ButtonStop;
+	CButton m_chkMicBroadcast;
+	CStatic m_lblListen;
+	void CreateListenToolbar();
 	SettingsDlg* settingsDlg;
 	bool shortcutsEnabled;
 	bool shortcutsBottom;

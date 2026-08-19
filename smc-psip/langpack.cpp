@@ -2,6 +2,7 @@
 #include "langpack.h"
 #include "utf.h"
 #include "Strsafe.h"
+#include "settings.h"
 
 LangPackStruct langPack;
 
@@ -357,21 +358,20 @@ void TranslateMenu( HMENU hmenu )
 
 void LoadLangPackModule(void)
 {
-	HANDLE hFind;
-	TCHAR szSearch[MAX_PATH], *str2, szLangPack[MAX_PATH];
-	WIN32_FIND_DATA fd;
 	langPack.rtl = 0;
-	GetModuleFileName(GetModuleHandle(NULL),szSearch,MAX_PATH);
-	str2 = _tcsrchr(szSearch, '\\');
-	if (str2) *str2 = 0; else str2 = szSearch;
-	_tcscat(szSearch, _T("\\langpack_*.txt"));
-	hFind = FindFirstFile(szSearch, &fd);
-	if (hFind != INVALID_HANDLE_VALUE)
-	{
-		FindClose(hFind);
-
-		_tcscpy(str2 + 1, fd.cFileName);
-		_tcscpy(szLangPack, szSearch);
+	if (accountSettings.language.CompareNoCase(_T("zh-CN")) != 0
+		&& accountSettings.language.CompareNoCase(_T("zh")) != 0
+		&& accountSettings.language.CompareNoCase(_T("zh_CN")) != 0) {
+		return;
+	}
+	TCHAR szLangPack[MAX_PATH];
+	GetModuleFileName(GetModuleHandle(NULL), szLangPack, MAX_PATH);
+	TCHAR *slash = _tcsrchr(szLangPack, '\\');
+	if (slash) {
+		*(slash + 1) = 0;
+	}
+	_tcscat(szLangPack, _T("langpack_zh.txt"));
+	if (GetFileAttributes(szLangPack) != INVALID_FILE_ATTRIBUTES) {
 		LoadLangPack(szLangPack);
 	}
 }

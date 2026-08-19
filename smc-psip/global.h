@@ -73,6 +73,7 @@ enum EUserWndMessages
 	UM_SET_MULTIPLE_REGISTER_STATE,
 	UM_SET_MULTIPLE_CALL_STATE,
 	UM_MULTIPLE_INCOMING_CALL,
+	UM_CLI_REQUEST,
 
 };
 
@@ -175,7 +176,7 @@ struct Call {
 		queued = false;
 		recall = false;
 		dtmf = "";
-		recordMode = RECORD_MODE_FOLLOW;
+		recordMode = RECORD_MODE_OFF;
 		recorder_id = PJSUA_INVALID_ID;
 		listening = false;
 	}

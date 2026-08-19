@@ -18,6 +18,8 @@
 
 #pragma once
 
+struct Call;
+
 class AddSipAgentDlg : public CDialog
 {
 
@@ -29,6 +31,8 @@ public:
 	};
 
 	int listIndex;
+	void ResetForAdd();
+	void LoadForEdit(Call *pCall);
 
 protected:
 	virtual BOOL OnInitDialog();

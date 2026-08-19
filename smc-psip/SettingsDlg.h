@@ -73,6 +73,7 @@ public:
 	afx_msg void OnBnClickedPreview();
 #endif
 	afx_msg void OnBnClickedBrowse();
+	afx_msg void OnBnClickedBrowseRecord();
 	afx_msg void OnEnChangeRingingSound();
 	afx_msg void OnBnClickedDefault();
 };

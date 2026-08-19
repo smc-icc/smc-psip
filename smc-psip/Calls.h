@@ -48,7 +48,25 @@ public:
 	virtual bool Start();
 	virtual	bool Stop();
 
-	void Add(CString number,
+	bool Add(CString number,
+		CString name,
+		CString passwd,
+		CString domain,
+		CString called,
+		CString dtmf,
+		int type,
+		int port,
+		int duration,
+		int regtimeout,
+		int dtmfduration,
+		int autoanswer);
+	Call* FindByNumber(const CString& number);
+	bool DeleteByNumber(const CString& number);
+	int DeleteAll();
+	bool SetRecordModeForNumber(const CString& number, int mode);
+	bool ImportFromFile(const CString& path, CString& err, int* added, int* skipped);
+	bool UpdateAt(int listIndex,
+		CString number,
 		CString name,
 		CString passwd,
 		CString domain,
@@ -80,6 +98,7 @@ public:
 	void SetMicBroadcast(bool enable);
 	void StartCallRecord(Call *pCall, int mode);
 	void StopCallRecord(Call *pCall);
+	void UpdateListenHint();
 protected:
 	virtual void OnMakeCallSuccess(pjsua_acc_id accid, pjsua_call_id callid);
 	virtual void OnMakeCallFailed(pjsua_acc_id accid);
@@ -91,16 +110,6 @@ private:
 	CallsMap	m_Calls;
 	CString m_listenNumber;
 	int m_recordingCount;
-	CButton m_chkRecord;
-	CComboBox m_cmbRecordMode;
-	CComboBox m_cmbRecordScope;
-	CEdit m_editRecordMax;
-	CEdit m_editRecordDir;
-	CButton m_chkMicBroadcast;
-	CStatic m_lblListen;
-	void CreateMediaBar();
-	void LoadMediaBarFromSettings();
-	void SaveMediaBarToSettings();
 	void AttachPlayback(Call *pCall, bool connect);
 	void ApplyMicToCall(Call *pCall, bool connect);
 	void EnsureSoundDevice(bool need);
@@ -111,8 +120,9 @@ private:
 	void ApplyRecordConnect(Call *pCall);
 	Call* FindNextListenCall(Call *exclude);
 	void UpdateCallRowVisual(Call *pCall, int defaultImage = -1);
-	void UpdateListenHint();
 	CString RecordModeText(int mode);
+	void ApplyRecordMode(int mode);
+	int GetSelectedRecordMode();
 	void CallSave(Call *pCall);
 	void CallDecode(CString str, Call *pCall);
 	CString CallEncode(Call *pCall);
@@ -141,18 +151,15 @@ public:
 	afx_msg void OnMenuCall(); 
 	afx_msg void OnMenuChat();
 	afx_msg void OnMenuCopy();
-	afx_msg void OnMenuDelete();  
+	afx_msg void OnMenuDelete();
+	afx_msg void OnMenuEdit();  
 	afx_msg void OnMenuImportGoogle();
 	afx_msg void OnMenuCallPickup();
 	afx_msg LRESULT OnContextMenu(WPARAM wParam,LPARAM lParam);
 	afx_msg void OnNMDblclkCalls(NMHDR *pNMHDR, LRESULT *pResult);
 	afx_msg void OnEndtrack(NMHDR* pNMHDR, LRESULT* pResult);
 	afx_msg void OnTimer(UINT_PTR TimerVal);
-	afx_msg void OnRecordSettingsChanged();
-	afx_msg void OnMicBroadcastClicked();
 	afx_msg void OnMenuListenCall();
-	afx_msg void OnMenuRecordStart();
-	afx_msg void OnMenuRecordStop();
 	afx_msg void OnMenuRecordModeBoth();
 	afx_msg void OnMenuRecordModeLocal();
 	afx_msg void OnMenuRecordModeRemote();

@@ -387,4 +387,38 @@ RTP端口
 按键
 [DTMFTimer]
 按键间隔
+[Record]
+录音
+[Record both]
+双向录音
+[Record local]
+本方录音
+[Record remote]
+对方录音
+[Both]
+双向
+[Remote]
+对方
+[Off]
+关
+[Mic broadcast]
+麦克风广播
+[Listen]
+监听
+[Listen:]
+监听:
+[Listen: none]
+监听: 无
+[Listen this call]
+监听此通话
+[Language]
+语言
+[Record Directory]
+录音目录
+[CSV]
+CSV
+[Latest]
+最新版本
+[Temporarily Unavailable]
+暂时不可用
 []

@@ -540,7 +540,14 @@ void AccountSettings::Init()
 	str.ReleaseBuffer();
 	recordDir = str;
 	if (recordDir.IsEmpty()) {
-		recordDir = pathExe + _T("\\Recordings");
+		recordDir = pathExe + _T("\\records");
+	}
+	ptr = str.GetBuffer(255);
+	GetPrivateProfileString(section, _T("language"), _T("zh-CN"), ptr, 256, iniFile);
+	str.ReleaseBuffer();
+	language = str;
+	if (language.IsEmpty()) {
+		language = _T("zh-CN");
 	}
 	ptr = str.GetBuffer(255);
 	GetPrivateProfileString(section, _T("micBroadcast"), _T("0"), ptr, 256, iniFile);
@@ -854,6 +861,7 @@ void AccountSettings::SettingsSave()
 	str.Format(_T("%d"), recordMax);
 	WritePrivateProfileString(section, _T("recordMax"), str, iniFile);
 	WritePrivateProfileString(section, _T("recordDir"), recordDir, iniFile);
+	WritePrivateProfileString(section, _T("language"), language, iniFile);
 	WritePrivateProfileString(section, _T("micBroadcast"), micBroadcast ? _T("1") : _T("0"), iniFile);
 
 	WritePrivateProfileString(section, _T("echoToRemote"), echoToRemote ? _T("1") : _T("0"), iniFile);

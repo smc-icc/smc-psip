@@ -1,0 +1,26 @@
+导入通话列表 CSV 说明
+====================
+
+1. 用 Excel 或记事本打开同目录的 import_calls_template.csv
+2. 按表头填写后另存为 CSV（建议 UTF-8）
+3. 在通话列表空白处右键 -> 导入 -> CSV，选择该文件
+
+表头必须原样保留（英文，区分大小写不敏感）：
+Number,Name,Password,Domain,Called,DTMF,Type,Port,Duration,RegTimeout,DTMFDuration,AutoAnswer
+
+列说明：
+Number        帐号（必填，且不能与已有帐号重复）
+Name          显示名
+Password      密码
+Domain        SIP 服务器/域名
+Called        被叫号码（外呼任务填写；SIP 代理可空）
+DTMF          接通后发送的按键，如 123# 或 1@3|2@8（可空）
+Type          0 = 外呼任务    1 = SIP 代理
+Port          SIP 端口，一般 5060
+Duration      通话时长（秒），外呼用；SIP 代理填 0
+RegTimeout    注册周期（秒），如 3600
+DTMFDuration  接通后多少秒再发 DTMF，0 表示立即
+AutoAnswer    0 = 不自动应答    1 = 自动应答（SIP 代理常用）
+
+示例第 1 行：外呼 990001 打 990000，接通后发 123#
+示例第 2 行：SIP 代理 990010，自动应答

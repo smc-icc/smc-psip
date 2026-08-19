@@ -67,6 +67,26 @@ Do not link Win32 FFmpeg into an x64 build.
 
 Recording name: `{number}_{yyyyMMddHHmmss}_{both|local|remote}.wav`.
 
+## CLI (for AI agents)
+
+Start the GUI first, then run the same exe with `cli`. Each command prints **one JSON object** (UTF-8).
+
+```bat
+smc-psip.exe
+smc-psip.exe cli help
+smc-psip.exe cli schema
+smc-psip.exe cli status
+smc-psip.exe cli add-agent --number 990001 --password 123456 --domain 192.168.2.100 --count 10 --auto-answer
+smc-psip.exe cli add-call --number 880001 --password 123456 --domain 192.168.2.100 --called 990000 --count 5 --inc-number --dtmf 123#
+smc-psip.exe cli import --file import_calls_template.csv
+smc-psip.exe cli start
+smc-psip.exe cli list --type agent
+smc-psip.exe cli record --number 990001 --mode both
+smc-psip.exe cli stop
+```
+
+Exit codes: `0` ok, `1` failed, `2` GUI not running, `3` bad arguments. `help` / `schema` / `version` work without the window.
+
 ---
 
 # User guide

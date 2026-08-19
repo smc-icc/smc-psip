@@ -122,6 +122,11 @@
     <Manifest>
       <EnableDpiAwareness>false</EnableDpiAwareness>
     </Manifest>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\langpack_zh.txt" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.csv" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.txt" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <Midl>
@@ -152,6 +157,11 @@
     <Manifest>
       <EnableDpiAwareness>false</EnableDpiAwareness>
     </Manifest>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\langpack_zh.txt" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.csv" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.txt" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <Midl>
@@ -184,6 +194,11 @@
     <Manifest>
       <EnableDpiAwareness>false</EnableDpiAwareness>
     </Manifest>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\langpack_zh.txt" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.csv" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.txt" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Midl>
@@ -214,6 +229,11 @@
     <Manifest>
       <EnableDpiAwareness>false</EnableDpiAwareness>
     </Manifest>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\langpack_zh.txt" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.csv" "$(OutDir)"
+copy /Y "$(ProjectDir)..\import_calls_template.txt" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="AccountDlg.cpp" />
@@ -224,6 +244,7 @@
     <ClCompile Include="BaseDialog.cpp" />
     <ClCompile Include="ButtonDialer.cpp" />
     <ClCompile Include="Calls.cpp" />
+    <ClCompile Include="Cli.cpp" />
     <ClCompile Include="CallTaskThread.cpp" />
     <ClCompile Include="CLevelsSliderCtrl.cpp" />
     <ClCompile Include="CListCtrl_Sortable.cpp" />
@@ -265,6 +286,7 @@
     <ClInclude Include="BaseDialog.h" />
     <ClInclude Include="ButtonDialer.h" />
     <ClInclude Include="Calls.h" />
+    <ClInclude Include="Cli.h" />
     <ClInclude Include="CallTaskThread.h" />
     <ClInclude Include="CLevelsSliderCtrl.h" />
     <ClInclude Include="CListCtrl_DataModel.h" />
@@ -317,6 +339,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="ClassDiagram1.cd" />
+    <None Include="..\langpack_zh.txt" />
+    <None Include="..\import_calls_template.csv" />
+    <None Include="..\import_calls_template.txt" />
     <None Include="res\dialog.rc2" />
     <None Include="res\main.rc2" />
     <None Include="res\menu.rc2" />

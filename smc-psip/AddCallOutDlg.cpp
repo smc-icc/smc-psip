@@ -61,6 +61,55 @@ BOOL AddCallOutDlg::OnInitDialog()
 	return TRUE;
 }
 
+void AddCallOutDlg::ResetForAdd()
+{
+	listIndex = -1;
+	GetDlgItem(IDC_EDIT_CALLOUT_NUMBER)->SetWindowText(_T("990001"));
+	GetDlgItem(IDC_EDIT_CALLOUT_NAME)->SetWindowText(_T("990001"));
+	GetDlgItem(IDC_EDIT_CALLOUT_PASSWD)->SetWindowText(_T("123456"));
+	GetDlgItem(IDC_EDIT_CALLOUT_DOMAIN)->SetWindowText(_T("192.168.2.100"));
+	GetDlgItem(IDC_EDIT_CALLOUT_PORT)->SetWindowText(_T("5060"));
+	GetDlgItem(IDC_EDIT_CALLOUT_CALLED)->SetWindowText(_T("990000"));
+	GetDlgItem(IDC_EDIT_CALLOUT_COUNT)->SetWindowText(_T("10"));
+	GetDlgItem(IDC_EDIT_CALLOUT_DURATION)->SetWindowText(_T("300"));
+	GetDlgItem(IDC_EDIT_CALLOUT_REGTIMEOUT)->SetWindowText(_T("3600"));
+	GetDlgItem(IDC_EDIT_CALLOUT_DTMF)->SetWindowText(_T(""));
+	GetDlgItem(IDC_EDIT_CALLOUT_DTMF_DURATION)->SetWindowText(_T("0"));
+	((CButton *)GetDlgItem(IDC_CALLOUT_NUMBER_INCREASE))->SetCheck(1);
+	GetDlgItem(IDC_EDIT_CALLOUT_COUNT)->EnableWindow(TRUE);
+	GetDlgItem(IDC_CALLOUT_NUMBER_INCREASE)->EnableWindow(TRUE);
+	GetDlgItem(IDC_CALLOUT_CALLED_INCREASE)->EnableWindow(TRUE);
+}
+
+void AddCallOutDlg::LoadForEdit(Call *pCall)
+{
+	if (!pCall) {
+		return;
+	}
+	listIndex = pCall->listIndex;
+	CString tmp;
+	GetDlgItem(IDC_EDIT_CALLOUT_NUMBER)->SetWindowText(pCall->number);
+	GetDlgItem(IDC_EDIT_CALLOUT_NAME)->SetWindowText(pCall->name);
+	GetDlgItem(IDC_EDIT_CALLOUT_PASSWD)->SetWindowText(pCall->passwd);
+	GetDlgItem(IDC_EDIT_CALLOUT_DOMAIN)->SetWindowText(pCall->domain);
+	tmp.Format(_T("%d"), pCall->port);
+	GetDlgItem(IDC_EDIT_CALLOUT_PORT)->SetWindowText(tmp);
+	GetDlgItem(IDC_EDIT_CALLOUT_CALLED)->SetWindowText(pCall->called);
+	GetDlgItem(IDC_EDIT_CALLOUT_COUNT)->SetWindowText(_T("1"));
+	tmp.Format(_T("%d"), pCall->callduration);
+	GetDlgItem(IDC_EDIT_CALLOUT_DURATION)->SetWindowText(tmp);
+	tmp.Format(_T("%d"), pCall->regtimeout);
+	GetDlgItem(IDC_EDIT_CALLOUT_REGTIMEOUT)->SetWindowText(tmp);
+	GetDlgItem(IDC_EDIT_CALLOUT_DTMF)->SetWindowText(pCall->dtmf);
+	tmp.Format(_T("%d"), pCall->dtmfduration);
+	GetDlgItem(IDC_EDIT_CALLOUT_DTMF_DURATION)->SetWindowText(tmp);
+	((CButton *)GetDlgItem(IDC_CALLOUT_NUMBER_INCREASE))->SetCheck(0);
+	((CButton *)GetDlgItem(IDC_CALLOUT_CALLED_INCREASE))->SetCheck(0);
+	GetDlgItem(IDC_EDIT_CALLOUT_COUNT)->EnableWindow(FALSE);
+	GetDlgItem(IDC_CALLOUT_NUMBER_INCREASE)->EnableWindow(FALSE);
+	GetDlgItem(IDC_CALLOUT_CALLED_INCREASE)->EnableWindow(FALSE);
+}
+
 void AddCallOutDlg::PostNcDestroy()
 {
 	CDialog::PostNcDestroy();
@@ -182,6 +231,18 @@ void AddCallOutDlg::OnBnClickedOk()
 	if (!dtmfduration.IsEmpty() && !IsNumber((const char*)dtmfduration.GetString()))
 	{
 		AfxMessageBox(_T("dtmfduration is not number!"));
+		return;
+	}
+
+	if (listIndex >= 0) {
+		if (mainDlg->GetCalls()) {
+			mainDlg->GetCalls()->UpdateAt(listIndex,
+				number, name, passwd, domain, called, dtmf,
+				EU_CALL_CALLOUT,
+				_ttoi(port), _ttoi(duration), _ttoi(regtimeout), _ttoi(dtmfduration), 0);
+		}
+		mainDlg->PJAccountAdd();
+		OnClose();
 		return;
 	}
 

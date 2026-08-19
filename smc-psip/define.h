@@ -40,6 +40,9 @@
 #define _GLOBAL_MENU_WEBSITE "http://www.seami.cloud/"
 #define _GLOBAL_MENU_HELP "http://www.seami.cloud/help"
 #define _GLOBAL_HELP_WEBSITE "http://www.seami.cloud/smc-psip/help"
+#define _GLOBAL_UPDATE_HOST "api.github.com"
+#define _GLOBAL_UPDATE_PATH "/repos/smc-icc/smc-psip/releases/latest"
+#define _GLOBAL_UPDATE_PAGE "https://github.com/smc-icc/smc-psip/releases/latest"
 
 #define _GLOBAL_NAME_NICE _GLOBAL_NAME
 
