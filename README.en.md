@@ -2,7 +2,7 @@
 
 Windows batch SIP softphone / call simulator. Forked from [PJSIP](https://www.pjsip.org/) and [MicroSIP](https://www.microsip.org/) for multi-account registration, outbound campaigns, IVR DTMF, recording, and listen-in.
 
-Current version **1.1.0**. [中文](README.md) · Download: [GitHub Releases](https://github.com/smc-icc/smc-psip/releases/latest)
+Current version **1.2.0**. [中文](README.md) · Download: [GitHub Releases](https://github.com/smc-icc/smc-psip/releases/latest)
 
 > This is a GUI batch simulator, not a dedicated load tester. The call ceiling is set by PJSIP compile macros (1024 calls by default).
 

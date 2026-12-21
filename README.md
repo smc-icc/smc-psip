@@ -2,7 +2,7 @@
 
 Windows 批量 SIP 软电话 / 呼叫模拟器。基于 [PJSIP](https://www.pjsip.org/) 与 [MicroSIP](https://www.microsip.org/) 改造，用于多账号注册、批量外呼、IVR DTMF、通话录音与监听。
 
-当前版本 **1.1.0**。[English](README.en.md) · 下载：[GitHub Releases](https://github.com/smc-icc/smc-psip/releases/latest)
+当前版本 **1.2.0**。[English](README.en.md) · 下载：[GitHub Releases](https://github.com/smc-icc/smc-psip/releases/latest)
 
 > 这是带界面的批量模拟客户端，不是专用压测引擎。并发上限受 PJSIP 编译宏约束（默认最多 1024 路通话）。
 
